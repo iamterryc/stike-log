@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Strike Log">
+<meta name="theme-color" content="#0a1628">
+<title>Strike Log</title>
+<style>
+  :root {
+    --lane: #c8902e;
+    --lane-light: #e0a93f;
+    --pin: #f4f1ea;
+    --gutter: #0a1628;
+    --gutter-2: #142440;
+    --gutter-3: #1c3052;
+    --line: rgba(244,241,234,0.12);
+    --line-strong: rgba(244,241,234,0.22);
+    --text: #f4f1ea;
+    --text-dim: #8a96ac;
+    --strike: #4ade80;
+    --spare: #60a5fa;
+    --danger: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--gutter); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--text);
+    min-height: 100vh; min-height: 100dvh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 540px; margin: 0 auto; padding: 0 18px 100px; }
+
+  header { padding: 26px 0 18px; text-align: center; }
+  .mark {
+    font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase;
+    color: var(--lane-light); font-weight: 600; margin-bottom: 6px;
+  }
+  .mark::before, .mark::after {
+    content: ""; display: inline-block; width: 22px; height: 1px;
+    background: var(--line-strong); vertical-align: middle; margin: 0 10px;
+  }
+  h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  h1 .x { color: var(--lane); }
+
+  .view { display: none; }
+  .view.active { display: block; animation: fade 0.25s ease; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  .hero {
+    background: linear-gradient(160deg, var(--gutter-2), #0d1b32);
+    border: 1px solid var(--line-strong);
+    border-radius: 20px; padding: 22px 24px; margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .hero-main { display: flex; flex-direction: column; }
+  .hero-label { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
+  .hero-num { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+  .hero-num.empty { color: var(--text-dim); font-size: 28px; font-weight: 600; }
+  .hero-side { display: flex; gap: 22px; text-align: right; }
+  .stat { display: flex; flex-direction: column; }
+  .stat-n { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .stat-l { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); margin-top: 2px; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .tile {
+    background: var(--gutter-2); border: 1px solid var(--line);
+    border-radius: 15px; padding: 15px 12px; text-align: center;
+  }
+  .tile-n { font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
+  .tile-n.green { color: var(--strike); }
+  .tile-n.blue { color: var(--spare); }
+  .tile-l { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin-top: 6px; }
+
+  .section-h { font-size: 14px; font-weight: 700; letter-spacing: 0.03em; margin: 22px 4px 12px; }
+
+  .leave-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .leave-name { font-size: 13px; font-weight: 600; width: 70px; flex-shrink: 0; }
+  .leave-bar-bg { flex: 1; height: 22px; background: var(--gutter-2); border-radius: 7px; overflow: hidden; }
+  .leave-bar { height: 100%; background: var(--lane); border-radius: 7px; }
+  .leave-count { font-size: 13px; color: var(--text-dim); width: 36px; text-align: right; }
+
+  .night {
+    background: var(--gutter-2); border: 1px solid var(--line);
+    border-radius: 16px; padding: 15px 16px; margin-bottom: 11px;
+  }
+  .night-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 11px; }
+  .night-date { font-size: 16px; font-weight: 700; }
+  .night-series { font-size: 13px; color: var(--text-dim); }
+  .night-series b { color: var(--lane-light); font-weight: 700; font-size: 15px; }
+  .night-games { display: flex; gap: 7px; flex-wrap: wrap; }
+  .chip {
+    font-size: 15px; font-weight: 700; padding: 5px 11px;
+    background: var(--gutter-3); border-radius: 9px; min-width: 42px; text-align: center;
+  }
+  .chip.hi { background: rgba(74,222,128,0.15); color: var(--strike); }
+
+  .entry {
+    background: var(--gutter-2); border: 1px solid var(--line);
+    border-radius: 20px; padding: 20px; margin-bottom: 18px;
+  }
+  .entry-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .entry-sub { font-size: 13px; color: var(--text-dim); margin-bottom: 18px; line-height: 1.4; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 7px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  input[type="number"], input[type="date"], input[type="text"] {
+    width: 100%; background: var(--gutter); border: 1px solid var(--line-strong);
+    border-radius: 13px; padding: 14px 15px; color: var(--text);
+    font-size: 17px; font-weight: 600; font-family: inherit;
+    -webkit-appearance: none; appearance: none;
+  }
+  input:focus { outline: none; border-color: var(--lane); }
+  input::placeholder { color: var(--text-dim); font-weight: 500; }
+  .score-big input { font-size: 28px; font-weight: 800; text-align: center; padding: 16px; }
+
+  .disclosure {
+    background: none; border: 1px dashed var(--line-strong); color: var(--text-dim);
+    border-radius: 12px; padding: 13px; width: 100%; font-size: 13px; font-weight: 600;
+    font-family: inherit; margin-bottom: 14px; cursor: pointer; letter-spacing: 0.02em;
+  }
+  .disclosure:active { color: var(--text); }
+  .detail { display: none; }
+  .detail.open { display: block; }
+
+  .save {
+    width: 100%; background: var(--lane); color: var(--gutter); border: none;
+    border-radius: 14px; padding: 17px; font-size: 17px; font-weight: 800;
+    font-family: inherit; cursor: pointer; transition: transform 0.08s, background 0.15s;
+  }
+  .save:active { transform: scale(0.98); background: var(--lane-light); }
+
+  .game {
+    display: flex; align-items: center; gap: 14px; background: var(--gutter-2);
+    border: 1px solid var(--line); border-radius: 15px; padding: 13px 16px;
+    margin-bottom: 9px; animation: slide 0.3s ease;
+  }
+  @keyframes slide { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .game-score { font-size: 24px; font-weight: 800; min-width: 50px; }
+  .game-score.hi { color: var(--strike); }
+  .game-meta { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .game-date { font-size: 14px; font-weight: 600; }
+  .game-sub { font-size: 12px; color: var(--text-dim); }
+  .del { background: none; border: none; color: var(--text-dim); font-size: 20px; padding: 4px 6px; cursor: pointer; line-height: 1; }
+  .del:active { color: var(--danger); }
+
+  .empty-state { text-align: center; padding: 44px 20px; color: var(--text-dim); }
+  .empty-state .pins { font-size: 36px; margin-bottom: 12px; letter-spacing: 4px; }
+  .empty-state p { font-size: 14px; line-height: 1.5; }
+
+  .tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(10,22,40,0.92);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--line);
+    display: flex; justify-content: space-around;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+    z-index: 50;
+  }
+  .tab {
+    background: none; border: none; color: var(--text-dim);
+    font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 4px 22px; cursor: pointer;
+  }
+  .tab i { font-size: 22px; }
+  .tab.active { color: var(--lane-light); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">Lane Stats</div>
+    <h1>Strike&nbsp;Log<span class="x"></span></h1>
+  </header>
+
+  <div class="view active" id="view-season">
+    <div class="hero">
+      <div class="hero-main">
+        <span class="hero-label">Season average</span>
+        <span class="hero-num empty" id="s-avg"></span>
+      </div>
+      <div class="hero-side">
+        <div class="stat"><span class="stat-n" id="s-games">0</span><span class="stat-l">Games</span></div>
+        <div class="stat"><span class="stat-n" id="s-high"></span><span class="stat-l">High</span></div>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="tile"><div class="tile-n green" id="s-strike">&mdash;</div><div class="tile-l">Strike %</div></div>
+      <div class="tile"><div class="tile-n blue" id="s-spare">&mdash;</div><div class="tile-l">Spares/gm</div></div>
+      <div class="tile"><div class="tile-n" id="s-series"></div><div class="tile-l">High series</div></div>
+    </div>
+    <div class="section-h">Most common leaves</div>
+    <div id="s-leaves"></div>
+  </div>
+
+  <div class="view" id="view-nights">
+    <div id="nights-list"></div>
+  </div>
+
+  <div class="view" id="view-add">
+    <div class="entry">
+      <div class="entry-title">Add a game</div>
+      <div class="entry-sub">Just need a score? Enter it and save. Want deeper stats? Tap "Add detail."</div>
+      <div class="field score-big">
+        <label for="score">Final score</label>
+        <input type="number" id="score" inputmode="numeric" min="0" max="300" placeholder="0">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="date">Date</label>
+          <input type="date" id="date">
+        </div>
+        <div class="field">
+          <label for="gamenum">Game # tonight</label>
+          <input type="number" id="gamenum" inputmode="numeric" min="1" max="10" placeholder="1">
+        </div>
+      </div>
+      <button class="disclosure" id="toggleDetail">+ Add detail (strikes, spares, leaves)</button>
+      <div class="detail" id="detail">
+        <div class="row2">
+          <div class="field">
+            <label for="strikes">Strikes</label>
+            <input type="number" id="strikes" inputmode="numeric" min="0" max="12" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="spares">Spares</label>
+            <input type="number" id="spares" inputmode="numeric" min="0" max="10" placeholder="0">
+          </div>
+        </div>
+        <div class="field">
+          <label for="leaves">Leaves left (comma-separated)</label>
+          <input type="text" id="leaves" placeholder="10, 7-pin, 4-7-10">
+        </div>
+      </div>
+      <button class="save" id="saveBtn">Save game</button>
+    </div>
+    <div class="section-h">Recent games</div>
+    <div id="recent-list"></div>
+  </div>
+</div>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="season"><i class="ti ti-trophy"></i>Season</button>
+  <button class="tab" data-view="nights"><i class="ti ti-calendar"></i>Nights</button>
+  <button class="tab" data-view="add"><i class="ti ti-plus"></i>Add</button>
+</nav>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.7.0/tabler-icons.min.css">
+<script>
+  const KEY = 'strikelog_games_v2';
+  let games = load();
+
+  function load() {
+    try {
+      const v2 = localStorage.getItem(KEY);
+      if (v2) return JSON.parse(v2);
+      const v1 = localStorage.getItem('strikelog_games_v1');
+      if (v1) {
+        const old = JSON.parse(v1);
+        return old.map(function(g){ return Object.assign({}, g, { strikes: null, spares: null, leaves: [] }); });
+      }
+      return [];
+    } catch (e) { return []; }
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(games)); }
+  function $(id){ return document.getElementById(id); }
+
+  function todayStr() {
+    var d = new Date();
+    return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  $('date').value = todayStr();
+
+  function fmtDate(iso, withYear) {
+    var p = iso.split('-').map(Number);
+    var dt = new Date(p[0], p[1] - 1, p[2]);
+    var opts = withYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' };
+    return dt.toLocaleDateString(undefined, opts);
+  }
+
+  var tabs = document.querySelectorAll('.tab');
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(){
+      document.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('active'); });
+      document.querySelectorAll('.view').forEach(function(x){ x.classList.remove('active'); });
+      t.classList.add('active');
+      $('view-' + t.dataset.view).classList.add('active');
+      renderAll();
+    });
+  });
+
+  $('toggleDetail').addEventListener('click', function(){
+    var d = $('detail');
+    var open = d.classList.toggle('open');
+    $('toggleDetail').textContent = open ? '\u2212 Hide detail' : '+ Add detail (strikes, spares, leaves)';
+  });
+
+  $('saveBtn').addEventListener('click', function(){
+    var score = parseInt($('score').value, 10);
+    if (isNaN(score) || score < 0 || score > 300) {
+      $('score').focus();
+      $('score').style.borderColor = 'var(--danger)';
+      setTimeout(function(){ $('score').style.borderColor = ''; }, 1200);
+      return;
+    }
+    var leavesRaw = $('leaves').value.trim();
+    var leaves = leavesRaw ? leavesRaw.split(',').map(function(s){ return s.trim(); }).filter(Boolean) : [];
+    games.push({
+      id: Date.now(),
+      score: score,
+      date: $('date').value || todayStr(),
+      gamenum: parseInt($('gamenum').value, 10) || null,
+      strikes: $('strikes').value !== '' ? parseInt($('strikes').value, 10) : null,
+      spares: $('spares').value !== '' ? parseInt($('spares').value, 10) : null,
+      leaves: leaves
+    });
+    save();
+    ['score', 'gamenum', 'strikes', 'spares', 'leaves'].forEach(function(id){ $(id).value = ''; });
+    renderAll();
+    $('score').focus();
+  });
+
+  function byNight() {
+    var map = {};
+    games.forEach(function(g){ (map[g.date] = map[g.date] || []).push(g); });
+    return Object.keys(map).map(function(date){
+      var gs = map[date].sort(function(a, b){ return (a.gamenum || 0) - (b.gamenum || 0); });
+      return {
+        date: date,
+        games: gs,
+        series: gs.reduce(function(s, g){ return s + g.score; }, 0),
+        high: Math.max.apply(null, gs.map(function(g){ return g.score; }))
+      };
+    }).sort(function(a, b){ return b.date.localeCompare(a.date); });
+  }
+
+  function renderSeason() {
+    if (games.length === 0) {
+      $('s-avg').textContent = '\u2014'; $('s-avg').classList.add('empty');
+      $('s-games').textContent = '0'; $('s-high').textContent = '\u2014';
+      $('s-strike').textContent = '\u2014'; $('s-spare').textContent = '\u2014'; $('s-series').textContent = '\u2014';
+      $('s-leaves').innerHTML = '<div class="empty-state"><div class="pins">\u2311 \u2311 \u2311</div><p>Log a few games with detail<br>to see your common leaves.</p></div>';
+      return;
+    }
+    var scores = games.map(function(g){ return g.score; });
+    var total = scores.reduce(function(a, b){ return a + b; }, 0);
+    $('s-avg').textContent = Math.round(total / scores.length);
+    $('s-avg').classList.remove('empty');
+    $('s-games').textContent = games.length;
+    $('s-high').textContent = Math.max.apply(null, scores);
+
+    var nights = byNight();
+    $('s-series').textContent = nights.length ? Math.max.apply(null, nights.map(function(n){ return n.series; })) : '\u2014';
+
+    var withStrikes = games.filter(function(g){ return g.strikes !== null; });
+    if (withStrikes.length) {
+      var totS = withStrikes.reduce(function(s, g){ return s + g.strikes; }, 0);
+      $('s-strike').textContent = Math.round(totS / (withStrikes.length * 12) * 100) + '%';
+    } else $('s-strike').textContent = '\u2014';
+
+    var withSpares = games.filter(function(g){ return g.spares !== null; });
+    if (withSpares.length) {
+      var totSp = withSpares.reduce(function(s, g){ return s + g.spares; }, 0);
+      $('s-spare').textContent = (totSp / withSpares.length).toFixed(1);
+    } else $('s-spare').textContent = '\u2014';
+
+    var leaveCounts = {};
+    games.forEach(function(g){ (g.leaves || []).forEach(function(l){ leaveCounts[l] = (leaveCounts[l] || 0) + 1; }); });
+    var sorted = Object.keys(leaveCounts).map(function(k){ return [k, leaveCounts[k]]; })
+      .sort(function(a, b){ return b[1] - a[1]; }).slice(0, 6);
+    if (sorted.length === 0) {
+      $('s-leaves').innerHTML = '<div class="empty-state"><div class="pins">\u2311 \u2311 \u2311</div><p>No leaves logged yet.<br>Add detail when you save a game.</p></div>';
+    } else {
+      var max = sorted[0][1];
+      $('s-leaves').innerHTML = sorted.map(function(pair){
+        return '<div class="leave-row"><span class="leave-name">' + pair[0] + '</span>' +
+          '<div class="leave-bar-bg"><div class="leave-bar" style="width:' + Math.round(pair[1] / max * 100) + '%"></div></div>' +
+          '<span class="leave-count">' + pair[1] + '\u00d7</span></div>';
+      }).join('');
+    }
+  }
+
+  function renderNights() {
+    var nights = byNight();
+    if (nights.length === 0) {
+      $('nights-list').innerHTML = '<div class="empty-state"><div class="pins">\u2311 \u2311 \u2311</div><p>No nights yet.<br>Add a game to start your first night.</p></div>';
+      return;
+    }
+    $('nights-list').innerHTML = nights.map(function(n){
+      var chips = n.games.map(function(g){
+        return '<span class="chip' + (g.score >= 200 ? ' hi' : '') + '">' + g.score + '</span>';
+      }).join('');
+      var avg = Math.round(n.series / n.games.length);
+      return '<div class="night"><div class="night-top">' +
+        '<span class="night-date">' + fmtDate(n.date, true) + '</span>' +
+        '<span class="night-series">series <b>' + n.series + '</b> &nbsp; avg ' + avg + '</span>' +
+        '</div><div class="night-games">' + chips + '</div></div>';
+    }).join('');
+  }
+
+  function renderRecent() {
+    if (games.length === 0) {
+      $('recent-list').innerHTML = '<div class="empty-state"><p>Your saved games will appear here.</p></div>';
+      return;
+    }
+    var sorted = games.slice().sort(function(a, b){ return b.id - a.id; }).slice(0, 8);
+    $('recent-list').innerHTML = sorted.map(function(g){
+      var hi = g.score >= 200 ? ' hi' : '';
+      var bits = [];
+      if (g.gamenum) bits.push('Game ' + g.gamenum);
+      if (g.strikes !== null) bits.push(g.strikes + ' strikes');
+      if (g.leaves && g.leaves.length) bits.push(g.leaves.length + ' leaves');
+      var sub = bits.length ? bits.join(' \u00b7 ') : fmtDate(g.date);
+      return '<div class="game"><div class="game-score' + hi + '">' + g.score + '</div>' +
+        '<div class="game-meta"><span class="game-date">' + fmtDate(g.date) + '</span>' +
+        '<span class="game-sub">' + sub + '</span></div>' +
+        '<button class="del" data-id="' + g.id + '" aria-label="Delete game">&times;</button></div>';
+    }).join('');
+    $('recent-list').querySelectorAll('.del').forEach(function(b){
+      b.addEventListener('click', function(){
+        games = games.filter(function(g){ return g.id !== Number(b.dataset.id); });
+        save(); renderAll();
+      });
+    });
+  }
+
+  function renderAll() { renderSeason(); renderNights(); renderRecent(); }
+  renderAll();
+</script>
+</body>
+</html>
