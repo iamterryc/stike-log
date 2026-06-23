@@ -1,1 +1,1 @@
-# stike-log
+# stirke-log
